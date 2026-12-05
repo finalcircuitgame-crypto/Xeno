@@ -1,4 +1,4 @@
-﻿<Window x:Class="XenoUI.MainWindow"
+<Window x:Class="XenoUI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -144,6 +144,25 @@
             <Image Source="/Resources/Images/scripts.png"
                    Width="30"
                    Height="30" ToolTip="View Scripts" />
+        </Button>
+        <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Left"
+                x:Name="buttonShowDiagnostics"
+                Height="30"
+                Margin="525,325,0,0"
+                Grid.Row="1"
+                VerticalAlignment="Top"
+                Width="45"
+                Background="Transparent"
+                BorderBrush="Transparent"
+                Cursor="Hand"
+                Click="buttonShowDiagnostics_Click"
+                ToolTip="UI Diagnostics">
+            <TextBlock Text="LOG"
+                       Foreground="#D4D4D4"
+                       FontFamily="Consolas"
+                       FontSize="11"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center"/>
         </Button>
         <Button Style="{StaticResource TitleBarButtonStyle}" HorizontalAlignment="Left"
                 x:Name="buttonClear"
