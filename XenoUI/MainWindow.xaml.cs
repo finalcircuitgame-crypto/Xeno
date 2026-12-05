@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -13,13 +13,16 @@ namespace XenoUI
 	{
 		public readonly ClientsWindow _clientsWindow = new();
 		private readonly ScriptsWindow _scriptsWindow;
+		private readonly DiagnosticsWindow _diagnosticsWindow;
 		private readonly DispatcherTimer _timer;
 		private string _lastContent;
 
 		public MainWindow()
 		{
 			InitializeComponent();
+			UiDiagnostics.Info("Main window constructed.");
 			_scriptsWindow = new ScriptsWindow(this);
+			_diagnosticsWindow = new DiagnosticsWindow { Owner = this };
 			Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Resources/Images/icon.ico"));
 			InitializeWebView2();
 
@@ -30,35 +33,59 @@ namespace XenoUI
 
 		private async void SaveChanges(object sender, EventArgs e)
 		{
-			string content = await GetScriptContent();
-			if (_lastContent != content)
+			try
 			{
-				File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bin", "editor.lua"), content);
-				_lastContent = content;
+				string content = await GetScriptContent();
+				if (_lastContent != content)
+				{
+					string bin = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bin");
+					Directory.CreateDirectory(bin);
+					File.WriteAllText(Path.Combine(bin, "editor.lua"), content);
+					_lastContent = content;
+					UiDiagnostics.Info("Editor content autosaved.");
+				}
+			}
+			catch (Exception ex)
+			{
+				UiDiagnostics.Error("Editor autosave failed.", ex);
 			}
 		}
 
 		private async void InitializeWebView2()
 		{
+			UiDiagnostics.Info("Starting WebView2 editor initialization.");
+
 			try
 			{
 				await script_editor.EnsureCoreWebView2Async(null);
+				UiDiagnostics.Info("WebView2 runtime initialized.");
 
 				string bin = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bin");
 				string indexPath = Path.Combine(bin, "Monaco", "index.html");
 				string tab = Path.Combine(bin, "editor.lua");
 
 				Directory.CreateDirectory(bin);
-				if (!File.Exists(tab)) File.WriteAllText(tab, "print(\"Hello, World!\")\n-- Made by .rizve on Discord (https://rizve.us.to)");
+				if (!File.Exists(tab))
+				{
+					File.WriteAllText(tab, "print(\"Hello, World!\")\n-- Made by .rizve on Discord (https://rizve.us.to)");
+					UiDiagnostics.Info($"Created default editor file: {tab}");
+				}
 
-				if (!File.Exists(indexPath)) throw new FileNotFoundException("Could not load the Monaco");
+				if (!File.Exists(indexPath))
+				{
+					UiDiagnostics.Error($"Editor page is missing: {indexPath}");
+					throw new FileNotFoundException("Could not load the Monaco editor page.", indexPath);
+				}
 
+				UiDiagnostics.Info($"Navigating WebView2 to: {indexPath}");
 				script_editor.Source = new Uri(indexPath);
 				await LoadWebView();
 				await SetScriptContent(await File.ReadAllTextAsync(tab));
+				UiDiagnostics.Info("WebView2 editor initialization completed.");
 			}
 			catch (Exception ex)
 			{
+				UiDiagnostics.Error("WebView2 editor initialization failed.", ex);
 				ShowError($"Error initializing WebView2: {ex.Message}");
 			}
 		}
@@ -68,8 +95,17 @@ namespace XenoUI
 			var tcs = new TaskCompletionSource<bool>();
 			script_editor.CoreWebView2.NavigationCompleted += (sender, args) =>
 			{
-				if (args.IsSuccess) tcs.SetResult(true);
-				else tcs.SetException(new Exception($"Navigation failed with error code: {args.WebErrorStatus}"));
+				if (args.IsSuccess)
+				{
+					UiDiagnostics.Info("WebView2 navigation completed successfully.");
+					tcs.TrySetResult(true);
+				}
+				else
+				{
+					var exception = new Exception($"Navigation failed with error code: {args.WebErrorStatus}");
+					UiDiagnostics.Error("WebView2 navigation failed.", exception);
+					tcs.TrySetException(exception);
+				}
 			};
 			await tcs.Task;
 		}
@@ -156,9 +192,11 @@ namespace XenoUI
 				{
 					string content = await File.ReadAllTextAsync(openFileDialog.FileName);
 					await SetScriptContent(content);
+					UiDiagnostics.Info($"Opened script file: {openFileDialog.FileName}");
 				}
 				catch (Exception ex)
 				{
+					UiDiagnostics.Error($"Failed to open script file: {openFileDialog.FileName}", ex);
 					ShowError($"Error loading script: {ex.Message}");
 				}
 			}
@@ -176,10 +214,12 @@ namespace XenoUI
 				{
 					string content = await GetScriptContent();
 					await File.WriteAllTextAsync(saveFileDialog.FileName, content, Encoding.UTF8);
+					UiDiagnostics.Info($"Saved script file: {saveFileDialog.FileName}");
 					MessageBox.Show("File saved successfully!", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
 				}
 				catch (Exception ex)
 				{
+					UiDiagnostics.Error($"Failed to save script file: {saveFileDialog.FileName}", ex);
 					ShowError($"Error saving file: {ex.Message}");
 				}
 			}
@@ -188,6 +228,12 @@ namespace XenoUI
 		private void buttonShowMultinstance_Click(object sender, RoutedEventArgs e) => ToggleWindowVisibility(_clientsWindow);
 
 		private void buttonShowScripts_Click(object sender, RoutedEventArgs e) => ToggleWindowVisibility(_scriptsWindow);
+
+		private void buttonShowDiagnostics_Click(object sender, RoutedEventArgs e)
+		{
+			ToggleWindowVisibility(_diagnosticsWindow);
+			if (_diagnosticsWindow.IsVisible) _diagnosticsWindow.Activate();
+		}
 
 		private static void ToggleWindowVisibility(Window window)
 		{
