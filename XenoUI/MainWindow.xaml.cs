@@ -13,7 +13,7 @@ namespace XenoUI
 	{
 		public readonly ClientsWindow _clientsWindow = new();
 		private readonly ScriptsWindow _scriptsWindow;
-		private readonly DiagnosticsWindow _diagnosticsWindow;
+		private DiagnosticsWindow? _diagnosticsWindow;
 		private readonly DispatcherTimer _timer;
 		private string _lastContent;
 
@@ -22,7 +22,6 @@ namespace XenoUI
 			InitializeComponent();
 			UiDiagnostics.Info("Main window constructed.");
 			_scriptsWindow = new ScriptsWindow(this);
-			_diagnosticsWindow = new DiagnosticsWindow { Owner = this };
 			Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Resources/Images/icon.ico"));
 			InitializeWebView2();
 
@@ -231,8 +230,21 @@ namespace XenoUI
 
 		private void buttonShowDiagnostics_Click(object sender, RoutedEventArgs e)
 		{
-			ToggleWindowVisibility(_diagnosticsWindow);
-			if (_diagnosticsWindow.IsVisible) _diagnosticsWindow.Activate();
+			if (_diagnosticsWindow == null)
+			{
+				_diagnosticsWindow = new DiagnosticsWindow { Owner = this };
+				_diagnosticsWindow.Closed += (_, _) => _diagnosticsWindow = null;
+			}
+
+			if (_diagnosticsWindow.IsVisible)
+			{
+				_diagnosticsWindow.Hide();
+			}
+			else
+			{
+				_diagnosticsWindow.Show();
+				_diagnosticsWindow.Activate();
+			}
 		}
 
 		private static void ToggleWindowVisibility(Window window)
