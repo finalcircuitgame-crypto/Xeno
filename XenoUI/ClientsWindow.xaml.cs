@@ -1,10 +1,10 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Net.Http;
+
 
 namespace XenoUI
 {
@@ -35,12 +35,11 @@ namespace XenoUI
 		private readonly DispatcherTimer _timer;
 		public List<ClientInfo> ActiveClients { get; private set; } = new();
 
-		public string SupportedVersion { get; private set; } = "";
+		public string SupportedVersion { get; private set; } = "version-b591875ddfbc4294";
 
 		public ClientsWindow()
 		{
 			InitializeComponent();
-			LoadSupportedVersion();
 			Initialize();
 			MouseLeftButtonDown += (_, _) => DragMove();
 
@@ -53,21 +52,6 @@ namespace XenoUI
 		{
 			try
 			{
-				using var client = new HttpClient();
-				string latestVersion = await client.GetStringAsync("https://rizve.us.to/Xeno/LatestVersion");
-				if (latestVersion != XenoVersion)
-				{
-					MessageBox.Show($"The current version {XenoVersion} is outdated.\n\nPlease download the latest version of Xeno ({latestVersion}) here: https://discord.gg/fQNzTw2JXn", "Outdated Xeno version", MessageBoxButton.OK, MessageBoxImage.Warning);
-					Application.Current.Shutdown();
-				}
-				SupportedVersion = await client.GetStringAsync("https://rizve.us.to/Xeno/AcceptedVersion");
-			}
-			catch (HttpRequestException e)
-			{
-				MessageBox.Show($"Error fetching versions: {e.Message}");
-			}
-		}
-
 		private void UpdateClientList(object sender, EventArgs e)
 		{
 			var newClients = GetClientsFromDll().ToDictionary(c => c.id);
